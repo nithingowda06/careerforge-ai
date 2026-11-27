@@ -1,0 +1,10 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/components/careerforge/auth-provider";
+import { Brand } from "@/components/careerforge/brand";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { requireAuth } from "@/lib/require-auth";
+
+export const Route = createFileRoute("/dashboard")({ beforeLoad: requireAuth, component: DashboardPage });
+function DashboardPage() { const { user, loading } = useAuth(); const navigate = useNavigate(); const [loggingOut, setLoggingOut] = useState(false); useEffect(() => { if (!loading && !user) void navigate({ to: "/login", replace: true }); }, [loading, navigate, user]); async function logout() { setLoggingOut(true); const { error } = await supabase.auth.signOut(); if (error) setLoggingOut(false); else void navigate({ to: "/login", replace: true }); } return <main className="min-h-screen bg-background"><header className="border-b border-border"><div className="mx-auto flex h-[72px] max-w-[1100px] items-center justify-between px-5 sm:px-8"><Link to="/"><Brand /></Link><div className="flex items-center gap-2"><Button asChild variant="outline"><Link to="/">Back home</Link></Button><Button variant="ghost" onClick={logout} disabled={loggingOut}>{loggingOut ? "Signing out..." : "Sign out"}</Button></div></div></header><section className="mx-auto max-w-[1100px] px-5 py-16 sm:px-8"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Workspace</p><h1 className="mt-3 font-display text-4xl font-semibold text-foreground">Find your next opportunity.</h1><p className="mt-4 max-w-xl text-muted-foreground">Your CareerForge workspace is ready. Bring a job description to begin building a focused portfolio plan.</p><div className="mt-10 rounded-lg border border-border bg-card p-6"><h2 className="font-display text-xl font-semibold">Start with a role</h2><p className="mt-2 text-sm text-muted-foreground">Job analysis and profile setup will appear here as you build your direction.</p></div></section></main>; }
