@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuth } from "@/lib/require-auth";
+import { getProfile, upsertProfile } from "@/server-functions/profile";
 
 export const Route = createFileRoute("/onboarding")({ beforeLoad: requireAuth, component: OnboardingPage });
 
@@ -37,9 +38,34 @@ function OnboardingPage() {
 
   useEffect(() => {
     if (authLoading || !user) return;
-    void supabase.from("profiles").select("full_name, education_level, graduation_year, target_job_role, experience_level, technical_skills, github_profile_url").eq("id", user.id).maybeSingle().then(({ data, error: profileError }) => {
-      if (profileError) setError("We could not load your saved progress. You can still continue and try saving again.");
-      if (data) setForm({ fullName: data.full_name ?? "", phoneNumber: String(user.user_metadata?.["phone_number"] ?? ""), currentLocation: String(user.user_metadata?.["current_location"] ?? ""), linkedinProfileUrl: String(user.user_metadata?.["linkedin_profile_url"] ?? ""), educationLevel: data.education_level ?? "", collegeName: String(user.user_metadata?.["college_name"] ?? ""), degreeSpecialization: String(user.user_metadata?.["degree_specialization"] ?? ""), graduationYear: data.graduation_year?.toString() ?? "", educationStatus: String(user.user_metadata?.["education_status"] ?? ""), academicScore: String(user.user_metadata?.["academic_score"] ?? ""), targetJobRole: data.target_job_role ?? "", preferredJobType: String(user.user_metadata?.["preferred_job_type"] ?? ""), preferredWorkMode: String(user.user_metadata?.["preferred_work_mode"] ?? ""), preferredJobLocations: String(user.user_metadata?.["preferred_job_locations"] ?? ""), expectedSalary: String(user.user_metadata?.["expected_salary"] ?? ""), experienceLevel: data.experience_level ?? "", technicalSkills: data.technical_skills?.join(", ") ?? "", skillProficiency: parseSkillProficiency(user.user_metadata?.["skill_proficiency"]), githubProfileUrl: data.github_profile_url ?? "", githubUsername: String(user.user_metadata?.["github_username"] ?? ""), portfolioWebsiteUrl: String(user.user_metadata?.["portfolio_website_url"] ?? "") });
+    void getProfile(user.id).then((data) => {
+      if (!data) { setLoading(false); return; }
+      setForm({
+        fullName: data.fullName ?? "",
+        phoneNumber: String(user.user_metadata?.["phone_number"] ?? ""),
+        currentLocation: String(user.user_metadata?.["current_location"] ?? ""),
+        linkedinProfileUrl: String(user.user_metadata?.["linkedin_profile_url"] ?? ""),
+        educationLevel: data.educationLevel ?? "",
+        collegeName: String(user.user_metadata?.["college_name"] ?? ""),
+        degreeSpecialization: String(user.user_metadata?.["degree_specialization"] ?? ""),
+        graduationYear: data.graduationYear?.toString() ?? "",
+        educationStatus: String(user.user_metadata?.["education_status"] ?? ""),
+        academicScore: String(user.user_metadata?.["academic_score"] ?? ""),
+        targetJobRole: data.targetJobRole ?? "",
+        preferredJobType: String(user.user_metadata?.["preferred_job_type"] ?? ""),
+        preferredWorkMode: String(user.user_metadata?.["preferred_work_mode"] ?? ""),
+        preferredJobLocations: String(user.user_metadata?.["preferred_job_locations"] ?? ""),
+        expectedSalary: String(user.user_metadata?.["expected_salary"] ?? ""),
+        experienceLevel: data.experienceLevel ?? "",
+        technicalSkills: data.technicalSkills?.join(", ") ?? "",
+        skillProficiency: parseSkillProficiency(user.user_metadata?.["skill_proficiency"]),
+        githubProfileUrl: data.githubProfileUrl ?? "",
+        githubUsername: String(user.user_metadata?.["github_username"] ?? ""),
+        portfolioWebsiteUrl: String(user.user_metadata?.["portfolio_website_url"] ?? ""),
+      });
+      setLoading(false);
+    }).catch(() => {
+      setError("We could not load your saved progress. You can still continue and try saving again.");
       setLoading(false);
     });
   }, [authLoading, user]);
@@ -80,9 +106,8 @@ function OnboardingPage() {
     setSaving(true); setError(null);
     const { error: metadataError } = await supabase.auth.updateUser({ data: { phone_number: form.phoneNumber.trim() || null, current_location: form.currentLocation.trim() || null, linkedin_profile_url: form.linkedinProfileUrl.trim() || null, college_name: form.collegeName.trim() || null, degree_specialization: form.degreeSpecialization.trim() || null, education_status: form.educationStatus || null, academic_score: form.academicScore.trim() || null, preferred_job_type: form.preferredJobType || null, preferred_work_mode: form.preferredWorkMode || null, preferred_job_locations: form.preferredJobLocations.trim() || null, expected_salary: form.expectedSalary.trim() || null, skill_proficiency: form.skillProficiency, github_username: form.githubUsername.trim() || null, portfolio_website_url: form.portfolioWebsiteUrl.trim() || null } });
     if (metadataError) { setSaving(false); setError("We could not save your personal information. Please try again."); return false; }
-    const { error: saveError } = await supabase.from("profiles").upsert({ id: user.id, email: user.email ?? null, ...profilePayload, onboarding_completed: completed }, { onConflict: "id" });
+    await upsertProfile(user.id, { email: user.email ?? null, ...profilePayload, onboardingCompleted: completed });
     setSaving(false);
-    if (saveError) { setError("We could not save your progress. Please try again."); return false; }
     return true;
   }
   async function saveAndContinue() {

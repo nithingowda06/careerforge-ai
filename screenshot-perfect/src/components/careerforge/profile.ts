@@ -1,14 +1,15 @@
 import type { User } from "@supabase/supabase-js";
 
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/db/client";
+import { profiles } from "@/drizzle/schema";
+import { eq } from "drizzle-orm";
 
 export async function getPostAuthPath(user: User) {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("onboarding_completed")
-    .eq("id", user.id)
-    .maybeSingle();
+  const result = await db
+    .select({ onboardingCompleted: profiles.onboardingCompleted })
+    .from(profiles)
+    .where(eq(profiles.id, user.id))
+    .limit(1);
 
-  if (error) throw error;
-  return data?.onboarding_completed ? "/dashboard" : "/onboarding";
+  return result[0]?.onboardingCompleted ? "/dashboard" : "/onboarding";
 }
